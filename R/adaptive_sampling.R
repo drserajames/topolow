@@ -166,11 +166,13 @@ initial_parameter_optimization <- function(dissimilarity_matrix,
                                            verbose = FALSE,
                                            write_files = FALSE,
                                            output_dir,
-                                           preserve_order = FALSE) {
+                                           preserve_order = FALSE,
+                                           method = "exact",
+                                           neg_samples = 5) {
   # ==========================================================================
   # INPUT VALIDATION
   # ==========================================================================
-  
+
   # Matrix validation
   if (!is.matrix(dissimilarity_matrix)) {
     stop("dissimilarity_matrix must be a matrix")
@@ -524,7 +526,9 @@ initial_parameter_optimization <- function(dissimilarity_matrix,
             c_repulsion = c_repulsion,
             folds = folds,
             num_cores = 1,
-          preserve_order = preserve_order
+          preserve_order = preserve_order,
+            method = method,
+            neg_samples = neg_samples
           )
         }, error = function(e) {
           # Track CV/embedding failure with details
@@ -657,7 +661,8 @@ initial_parameter_optimization <- function(dissimilarity_matrix,
                               "use_subsampling", "opt_subsample", "verbose", "epoch", "num_samples",
                               "likelihood_function", "euclidean_embedding",
                               "subsample_dissimilarity_matrix", "sanity_check_subsample",
-                              "error_calculator_comparison", "folds", "preserve_order"),
+                              "error_calculator_comparison", "folds", "preserve_order",
+                              "method", "neg_samples"),
                                   envir = environment())
           
           batch_results <- parallel::parLapply(cl, batch_indices, process_param_set)
@@ -1068,7 +1073,9 @@ run_adaptive_sampling <- function(initial_samples_file,
                                   opt_subsample = NULL,
                                   output_dir,
                                   verbose = FALSE,
-                                  preserve_order = FALSE) {
+                                  preserve_order = FALSE,
+                                  method = "exact",
+                                  neg_samples = 5) {
   # ==========================================================================
   # CAPTURE ORIGINAL COLUMN ORDER (CRITICAL FOR CRAN)
   # ==========================================================================
@@ -1270,10 +1277,11 @@ run_adaptive_sampling <- function(initial_samples_file,
                               "mapping_max_iter", "relative_epsilon", "folds",
                               "output_dir", "scenario_name", "iterations",
                               "opt_subsample", "preserve_order",
+                              "method", "neg_samples",
                               "subsample_dissimilarity_matrix",
                           "check_matrix_connectivity",
                           "analyze_network_structure",
-                          "sanity_check_subsample"), 
+                          "sanity_check_subsample"),
                             envir = environment())
     
     # Run jobs
@@ -1289,10 +1297,12 @@ run_adaptive_sampling <- function(initial_samples_file,
         scenario_name = scenario_name,
         opt_subsample = opt_subsample,  # Pass subsampling parameter
         verbose = FALSE,  # Keep individual jobs quiet
-        preserve_order = preserve_order
+        preserve_order = preserve_order,
+        method = method,
+        neg_samples = neg_samples
       )
     })
-    
+
     parallel::stopCluster(cl)
     
   } else {
@@ -1311,7 +1321,9 @@ run_adaptive_sampling <- function(initial_samples_file,
           scenario_name = scenario_name,
           opt_subsample = opt_subsample,  # Pass subsampling parameter
           verbose = FALSE,  # Keep individual jobs quiet
-          preserve_order = preserve_order
+          preserve_order = preserve_order,
+          method = method,
+          neg_samples = neg_samples
         )
         return(list(success = TRUE, job = i))
       }, error = function(e) {
@@ -1498,7 +1510,9 @@ adaptive_MC_sampling <- function(samples_file,
                                  scenario_name,
                                  opt_subsample = NULL,
                                  verbose = FALSE,
-                                 preserve_order = FALSE) {
+                                 preserve_order = FALSE,
+                                 method = "exact",
+                                 neg_samples = 5) {
   # ==========================================================================
   # INPUT VALIDATION AND SETUP
   # ==========================================================================
@@ -1673,7 +1687,9 @@ adaptive_MC_sampling <- function(samples_file,
         c_repulsion = c_repulsion_new,
         folds = folds,
         num_cores = num_cores,
-        preserve_order = preserve_order
+        preserve_order = preserve_order,
+        method = method,
+        neg_samples = neg_samples
       )
     }, error = function(e) {
       if (verbose) {
@@ -2552,7 +2568,8 @@ calculate_weighted_marginals <- function(samples) {
 likelihood_function <- function(dissimilarity_matrix, mapping_max_iter,
                                 relative_epsilon, N, k0, cooling_rate,
                                 c_repulsion, folds = 20, num_cores = 1,
-                                preserve_order = FALSE) {
+                                preserve_order = FALSE,
+                                method = "exact", neg_samples = 5) {
   # --- Manual k-Fold Creation ---
   # This approach creates k folds by iteratively removing a random subset of
   # non-NA values from the full matrix for each fold's training set.
@@ -2627,7 +2644,9 @@ likelihood_function <- function(dissimilarity_matrix, mapping_max_iter,
         relative_epsilon = relative_epsilon,
         convergence_counter = 5,
         verbose = FALSE,
-        preserve_order = preserve_order
+        preserve_order = preserve_order,
+        method = method,
+        neg_samples = neg_samples
       )
 
       # Use the topolow return object 'est_distances'
@@ -2678,7 +2697,8 @@ likelihood_function <- function(dissimilarity_matrix, mapping_max_iter,
                               c("holdout_indices_list", "dissimilarity_matrix", "truth_matrix",
                                 "n_rows", "N", "k0", "cooling_rate", "c_repulsion",
                                 "mapping_max_iter", "relative_epsilon", "euclidean_embedding",
-                                "error_calculator_comparison", "preserve_order"),
+                                "error_calculator_comparison", "preserve_order",
+                                "method", "neg_samples"),
                               envir = environment())
 
       res_list <- parallel::parLapply(cl, 1:folds, process_sample)

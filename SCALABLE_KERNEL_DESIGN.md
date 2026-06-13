@@ -232,6 +232,50 @@ exact-kernel variance is a property of degenerate/low-structure inputs, not real
 antigenic data. Params here were untuned (k0=2, cooling=0.005, c_rep=0.02);
 worth re-confirming with search-tuned params and on `hiv_titers`.
 
+## 5b. HIV validation + search-path wiring
+
+**HIV (`hiv_titers`, n=3437, 98.2% missing, censored, ndim=5):**
+- **Timing: 51× speedup** (120 iters: exact 131s → scalable 2.57s). At this scale
+  the O(N²) vs O(E+N·k) gap is dramatic — this is the regime the kernel is for.
+- Both kernels extremely stable: MAE CV ~0.1–0.2% across seeds.
+- Equivalence: paired median rel = **+3.5%** (scalable slightly *worse*, 0/4 reps
+  better) — just outside the 1% bar, vs −0.4% on H3N2. Likely the very high
+  sparsity: each node has ~3400 non-edge partners approximated by 20 samples
+  (scale ~170×), so repulsion is noisier. Increasing `neg_samples` (e.g. 40) is
+  the obvious knob and would still be ~25× faster. **Open: does this constant
+  ~3.5% bias change parameter *selection*?** — answered by the end-to-end test
+  (§5c), since selection depends on the argmin, not absolute MAE.
+
+**Search-path wiring (done).** `method`/`neg_samples` now thread through
+`Euclidify(search_method=, neg_samples=)` → `initial_parameter_optimization` /
+`run_adaptive_sampling` → `adaptive_MC_sampling` → `likelihood_function` → per-fold
+`euclidean_embedding` (incl. all `clusterExport` lists). Default `"exact"` (opt-in,
+no behavior change). **The final embedding always uses the exact kernel** — the
+clean split: approximate the ~4000 throwaway CV fits, keep the deliverable exact.
+
+## 5c. End-to-end results (Euclidify, exact-search vs scalable-search)
+
+H3N2 (n=285), n_initial=20, n_adaptive=30, folds=10, same seed:
+
+| | exact-search | scalable-search |
+|---|---|---|
+| total time | 238.1s | 84.6s (**2.8×**) |
+| selected ndim | 7 | 9 |
+| selected k0 | 10.26 | 8.40 |
+| selected cooling | 0.0089 | 0.0026 |
+| selected c_repulsion | 0.0066 | 0.0133 |
+| **final-map MAE** (both exact kernel) | **0.5268** | **0.5289** (+0.4%) |
+
+Headline: the **final map is equally good (+0.4% MAE)** via scalable-search, at
+2.8× (n=285; far more at HIV scale). But the **selected parameters differ**, incl.
+ndim 7 vs 9. Likely a genuinely **flat parameter–MAE landscape** (very different
+param sets → near-identical fit), so the argmin is ill-determined regardless of
+kernel — not necessarily an approximation defect. **Control needed:** exact-search
+run-to-run selection variability, since the search itself is stochastic
+(unseeded folds). If exact also wanders in ndim across seeds, 7-vs-9 is search
+noise; if exact is stable, the approximation is shifting selection. ndim is
+scientifically interpreted, so this matters and is flagged pending the control.
+
 ## 6. Risks & mitigations
 
 | Risk | Mitigation |

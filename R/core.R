@@ -819,7 +819,13 @@ summary.topolow <- function(object, ...) {
 #'        when domain knowledge supports a specific order (e.g., directional evolution) or 
 #'        when downstream analyses depend on specific point ordering matching the input matrix.
 #'        Default: FALSE
-#' 
+#' @param search_method Character. Optimization backend used for the cross-validation
+#'        parameter search only (`"exact"` or `"scalable"`; see [euclidean_embedding()]).
+#'        `"scalable"` greatly speeds up the search on large, sparse matrices. The final
+#'        embedding is always run with the exact kernel for fidelity. Default `"exact"`.
+#' @param neg_samples Integer. Negative samples per node for the scalable kernel during
+#'        the search (ignored when `search_method = "exact"`). Default 5.
+#'
 #' @return A list containing:
 #'   \item{positions}{Matrix of optimized coordinates}
 #'   \item{est_distances}{Matrix of estimated distances}
@@ -953,7 +959,9 @@ Euclidify <- function(dissimilarity_matrix,
                       save_results = FALSE,
                       create_diagnostic_plots = FALSE,
                       diagnostic_plot_types = "all",
-                      preserve_order = FALSE) {
+                      preserve_order = FALSE,
+                      search_method = "exact",
+                      neg_samples = 5) {
   
   # Start timing
   start_time <- Sys.time()
@@ -1105,9 +1113,11 @@ Euclidify <- function(dissimilarity_matrix,
       verbose = verbose_internal,
       write_files = TRUE,
       output_dir = optimization_dir,
-      preserve_order = preserve_order
+      preserve_order = preserve_order,
+      method = search_method,
+      neg_samples = neg_samples
     )
-    
+
     optimization_summary$initial_results <- initial_results
     
     if (nrow(initial_results) > 0) {
@@ -1136,7 +1146,9 @@ Euclidify <- function(dissimilarity_matrix,
             folds = folds,
             output_dir = optimization_dir,
             verbose = verbose_internal,
-            preserve_order = preserve_order
+            preserve_order = preserve_order,
+            method = search_method,
+            neg_samples = neg_samples
           )
         }, error = function(e) {
           if (verbose_main) cat("  WARNING: Adaptive sampling failed:", e$message, "\n")

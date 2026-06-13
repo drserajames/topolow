@@ -23,7 +23,9 @@ Euclidify(
   save_results = FALSE,
   create_diagnostic_plots = FALSE,
   diagnostic_plot_types = "all",
-  preserve_order = FALSE
+  preserve_order = FALSE,
+  search_method = "exact",
+  neg_samples = 5
 )
 }
 \arguments{
@@ -88,6 +90,14 @@ reordered based on their available distances for a faster convergence. Set to TR
 when domain knowledge supports a specific order (e.g., directional evolution) or
 when downstream analyses depend on specific point ordering matching the input matrix.
 Default: FALSE}
+
+\item{search_method}{Character. Optimization backend used for the cross-validation
+parameter search only (\code{"exact"} or \code{"scalable"}; see \code{\link[=euclidean_embedding]{euclidean_embedding()}}).
+\code{"scalable"} greatly speeds up the search on large, sparse matrices. The final
+embedding is always run with the exact kernel for fidelity. Default \code{"exact"}.}
+
+\item{neg_samples}{Integer. Negative samples per node for the scalable kernel during
+the search (ignored when \code{search_method = "exact"}). Default 5.}
 }
 \value{
 A list containing:
