@@ -20,7 +20,7 @@ euclidean_embedding(
   convergence_check_freq = 3,
   preserve_order = FALSE,
   method = c("exact", "scalable"),
-  neg_samples = 5,
+  neg_samples = 10,
   seed = NULL
 )
 }
@@ -75,7 +75,7 @@ the cost of an approximate (stochastic) between-cluster repulsion.}
 
 \item{neg_samples}{Integer. Number of negative samples per node used to
 approximate repulsion when \code{method = "scalable"}. Ignored for
-\code{"exact"}. Default 5.}
+\code{"exact"}. Default 10.}
 
 \item{seed}{Integer or NULL. Seed for the C++ optimizer's RNG (pair shuffle /
 negative sampling), making a single embedding reproducible. If NULL

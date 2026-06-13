@@ -25,7 +25,7 @@ Euclidify(
   diagnostic_plot_types = "all",
   preserve_order = FALSE,
   search_method = "exact",
-  neg_samples = 5,
+  neg_samples = 10,
   seed = NULL
 )
 }
@@ -98,7 +98,7 @@ parameter search only (\code{"exact"} or \code{"scalable"}; see \code{\link[=euc
 embedding is always run with the exact kernel for fidelity. Default \code{"exact"}.}
 
 \item{neg_samples}{Integer. Negative samples per node for the scalable kernel during
-the search (ignored when \code{search_method = "exact"}). Default 5.}
+the search (ignored when \code{search_method = "exact"}). Default 10.}
 
 \item{seed}{Integer or NULL. If supplied, makes the whole parameter search and final
 embedding reproducible: an L'Ecuyer-CMRG stream is seeded so LHS sampling, CV

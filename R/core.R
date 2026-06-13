@@ -141,7 +141,7 @@ vectorized_process_distance_matrix <- function(distances_numeric, threshold_mask
 #'        the cost of an approximate (stochastic) between-cluster repulsion.
 #' @param neg_samples Integer. Number of negative samples per node used to
 #'        approximate repulsion when `method = "scalable"`. Ignored for
-#'        `"exact"`. Default 5.
+#'        `"exact"`. Default 10.
 #' @param seed Integer or NULL. Seed for the C++ optimizer's RNG (pair shuffle /
 #'        negative sampling), making a single embedding reproducible. If NULL
 #'        (default), a seed is drawn from R's RNG so an upstream `set.seed()`
@@ -208,7 +208,7 @@ euclidean_embedding <- function(dissimilarity_matrix,
                                 convergence_check_freq = 3,
                                 preserve_order = FALSE,
                                 method = c("exact", "scalable"),
-                                neg_samples = 5,
+                                neg_samples = 10,
                                 seed = NULL) {
   method <- match.arg(method)
 
@@ -824,7 +824,7 @@ summary.topolow <- function(object, ...) {
 #'        `"scalable"` greatly speeds up the search on large, sparse matrices. The final
 #'        embedding is always run with the exact kernel for fidelity. Default `"exact"`.
 #' @param neg_samples Integer. Negative samples per node for the scalable kernel during
-#'        the search (ignored when `search_method = "exact"`). Default 5.
+#'        the search (ignored when `search_method = "exact"`). Default 10.
 #' @param seed Integer or NULL. If supplied, makes the whole parameter search and final
 #'        embedding reproducible: an L'Ecuyer-CMRG stream is seeded so LHS sampling, CV
 #'        fold draws, random initialisations and the C++ kernel seeds are all
@@ -966,7 +966,7 @@ Euclidify <- function(dissimilarity_matrix,
                       diagnostic_plot_types = "all",
                       preserve_order = FALSE,
                       search_method = "exact",
-                      neg_samples = 5,
+                      neg_samples = 10,
                       seed = NULL) {
 
   # Start timing

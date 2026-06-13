@@ -304,6 +304,29 @@ reproducible streams (`mclapply` inherits the kind; `parLapply` clusters call
 exit. Verified: two full `Euclidify` runs at a fixed seed give bit-identical
 selected params and final MAE (fixed seed + fixed core count).
 
+## 5f. neg_samples sweep → default 10
+
+Per-embedding MAE vs exact, and speedup, at matched init:
+
+| neg | H3N2 rel% (spdup) | HIV rel% (spdup) |
+|---|---|---|
+| 5 | −0.10% (6×) | +4.10% (52×) |
+| 10 | −0.05% (5×) | +3.71% (36×) |
+| 20 | −0.01% (4×) | +3.91% (27×) |
+| 40 | +0.15% (2×) | +3.09% (25×) |
+| 80 | +0.02% (1×) | +3.00% (17×) |
+| 160 | — | +2.86% (13×) |
+
+Findings: (1) On moderate sparsity (H3N2) any neg≥5 is within ±0.15% — perfectly
+equivalent. (2) On extreme sparsity (HIV, 98.2% missing, censored) there is a
+**structural ~3% bias that does NOT close with more samples** (4.1%→2.9% from
+neg 5→160) — it is not sampling variance, so cranking neg only costs speed.
+Default set to **10**: ~0% on moderate data, captures the easy part of the HIV
+improvement, still 36× there. The residual extreme-sparsity bias affects only the
+throwaway CV-fold fits during search; the **final map is always exact** and the
+end-to-end test (§5c) confirmed final MAE within +0.4% — so the deliverable is
+unaffected. Documented as a known limitation.
+
 ## 6. Risks & mitigations
 
 | Risk | Mitigation |

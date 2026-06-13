@@ -168,7 +168,7 @@ initial_parameter_optimization <- function(dissimilarity_matrix,
                                            output_dir,
                                            preserve_order = FALSE,
                                            method = "exact",
-                                           neg_samples = 5) {
+                                           neg_samples = 10) {
   # ==========================================================================
   # INPUT VALIDATION
   # ==========================================================================
@@ -1077,7 +1077,7 @@ run_adaptive_sampling <- function(initial_samples_file,
                                   verbose = FALSE,
                                   preserve_order = FALSE,
                                   method = "exact",
-                                  neg_samples = 5) {
+                                  neg_samples = 10) {
   # ==========================================================================
   # CAPTURE ORIGINAL COLUMN ORDER (CRITICAL FOR CRAN)
   # ==========================================================================
@@ -1515,7 +1515,7 @@ adaptive_MC_sampling <- function(samples_file,
                                  verbose = FALSE,
                                  preserve_order = FALSE,
                                  method = "exact",
-                                 neg_samples = 5) {
+                                 neg_samples = 10) {
   # ==========================================================================
   # INPUT VALIDATION AND SETUP
   # ==========================================================================
@@ -2572,7 +2572,7 @@ likelihood_function <- function(dissimilarity_matrix, mapping_max_iter,
                                 relative_epsilon, N, k0, cooling_rate,
                                 c_repulsion, folds = 20, num_cores = 1,
                                 preserve_order = FALSE,
-                                method = "exact", neg_samples = 5) {
+                                method = "exact", neg_samples = 10) {
   # --- Manual k-Fold Creation ---
   # This approach creates k folds by iteratively removing a random subset of
   # non-NA values from the full matrix for each fold's training set.
