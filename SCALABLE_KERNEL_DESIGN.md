@@ -212,9 +212,25 @@ reference with 10–67% intrinsic variance. Decision deferred to author (see §8
 acceptable as-is, or restrict scalable to the CV/search stages and keep the final
 embedding (relative_epsilon=1e-6) on exact.
 
-Caveats / recommended next: validation is on synthetic data — repeat on
-`h3n2_data`/`hiv_titers` before trusting; the high exact-kernel variance is a
-separate finding worth the author's attention independent of this work.
+**Real-data validation (H3N2, n=285, 91.6% missing, ndim=5) — reassuring.**
+The synthetic-data alarm did NOT carry over to real antigenic data:
+- Exact-kernel MAE is **highly stable**: CV ~0–1% across 20 seeds (vs 10–67%
+  synthetic). Real antigenic data has genuine low-dimensional structure, so the
+  spring system is well-conditioned; the synthetic case (random Gaussian points,
+  heavy distance noise, no clean low-D structure) was pathologically multimodal.
+- **Scalable ≈ exact on real data:** paired median relative MAE = **−0.4%**
+  (scalable marginally better, 7/12 reps), comfortably inside the 1% bar.
+- Map geometry: Procrustes RMSD vs best ~1–2 (dist range 0–9.3); initialization
+  contributes a little more map variation than the shuffle, but MAE/fit is stable.
+- Timing: 3.7× at n=285 (grows with N).
+
+Revised takeaways: on real data the **1% equivalence gate is met**, and the
+"not robust to seed / needs best-of-N" concern is **much weaker** — single-run
+MAE is stable. Best-of-N and map alignment still help for precise *coordinate*
+interpretation (RMSD ~1–2), but are not needed for MAE robustness. The high
+exact-kernel variance is a property of degenerate/low-structure inputs, not real
+antigenic data. Params here were untuned (k0=2, cooling=0.005, c_rep=0.02);
+worth re-confirming with search-tuned params and on `hiv_titers`.
 
 ## 6. Risks & mitigations
 
