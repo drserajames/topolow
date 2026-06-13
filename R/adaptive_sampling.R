@@ -650,7 +650,9 @@ initial_parameter_optimization <- function(dissimilarity_matrix,
         if (.Platform$OS.type == "windows") {
           cl <- parallel::makeCluster(min(cores_to_use, length(batch_indices)))
           on.exit(parallel::stopCluster(cl), add = TRUE)
-          
+          # Reproducible worker streams when caller set L'Ecuyer-CMRG (seeded Euclidify)
+          if (RNGkind()[1] == "L'Ecuyer-CMRG") parallel::clusterSetRNGStream(cl)
+
           # Load topolow on cluster
           parallel::clusterEvalQ(cl, library(topolow))
           
@@ -1267,7 +1269,8 @@ run_adaptive_sampling <- function(initial_samples_file,
     # Windows: use PSOCK cluster
     cl <- parallel::makeCluster(num_parallel_jobs)
     on.exit(parallel::stopCluster(cl), add = TRUE)
-    
+    if (RNGkind()[1] == "L'Ecuyer-CMRG") parallel::clusterSetRNGStream(cl)
+
     # Load topolow package in each worker
     parallel::clusterEvalQ(cl, library(topolow))
     
@@ -2690,6 +2693,7 @@ likelihood_function <- function(dissimilarity_matrix, mapping_max_iter,
     if(.Platform$OS.type == "windows") {
       cl <- parallel::makeCluster(min(num_cores, folds))
       on.exit(parallel::stopCluster(cl), add = TRUE)
+      if (RNGkind()[1] == "L'Ecuyer-CMRG") parallel::clusterSetRNGStream(cl)
 
       # Export required variables to the cluster
       # Note: We now export holdout_indices_list instead of matrix_list

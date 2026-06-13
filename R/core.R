@@ -825,6 +825,11 @@ summary.topolow <- function(object, ...) {
 #'        embedding is always run with the exact kernel for fidelity. Default `"exact"`.
 #' @param neg_samples Integer. Negative samples per node for the scalable kernel during
 #'        the search (ignored when `search_method = "exact"`). Default 5.
+#' @param seed Integer or NULL. If supplied, makes the whole parameter search and final
+#'        embedding reproducible: an L'Ecuyer-CMRG stream is seeded so LHS sampling, CV
+#'        fold draws, random initialisations and the C++ kernel seeds are all
+#'        deterministic (for a fixed seed and fixed number of cores). The caller's RNG
+#'        state and kind are restored on exit. Default NULL (nondeterministic).
 #'
 #' @return A list containing:
 #'   \item{positions}{Matrix of optimized coordinates}
@@ -961,11 +966,29 @@ Euclidify <- function(dissimilarity_matrix,
                       diagnostic_plot_types = "all",
                       preserve_order = FALSE,
                       search_method = "exact",
-                      neg_samples = 5) {
-  
+                      neg_samples = 5,
+                      seed = NULL) {
+
   # Start timing
   start_time <- Sys.time()
-  
+
+  # Reproducible parameter search. The search forks workers via mclacpply /
+  # parLapply; L'Ecuyer-CMRG gives those workers reproducible RNG streams, and
+  # set.seed() makes the LHS sampling, CV fold draws, random initialisations and
+  # the C++ seeds (drawn via sample.int) all deterministic. Reproducibility holds
+  # for a fixed seed and a fixed number of cores. The user's RNG state/kind is
+  # saved and restored on exit so we don't disturb the calling session.
+  if (!is.null(seed)) {
+    if (exists(".Random.seed", envir = globalenv(), inherits = FALSE)) {
+      .old_seed <- get(".Random.seed", envir = globalenv(), inherits = FALSE)
+      on.exit(assign(".Random.seed", .old_seed, envir = globalenv()), add = TRUE)
+    }
+    .old_kind <- RNGkind()
+    on.exit(RNGkind(.old_kind[1], .old_kind[2], .old_kind[3]), add = TRUE)
+    RNGkind("L'Ecuyer-CMRG")
+    set.seed(as.integer(seed))
+  }
+
   # Input validation
   if (missing(output_dir)) {
     stop("output_dir must be specified.")

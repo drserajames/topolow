@@ -276,6 +276,34 @@ run-to-run selection variability, since the search itself is stochastic
 noise; if exact is stable, the approximation is shifting selection. ndim is
 scientifically interpreted, so this matters and is flagged pending the control.
 
+## 5d. Control: parameter-selection variability (resolves the ndim flag)
+
+Exact- and scalable-search each run at 3 seeds (H3N2, n=285):
+
+| method | ndim (s42/43/44) | k0 range | final-MAE range |
+|---|---|---|---|
+| exact | 9 / 7 / 7 | 7.1–35.6 | 0.5287–0.5316 |
+| scalable | 6 / 5 / 9 | 6.4–29.6 | 0.5246–0.5378 |
+
+**Exact-search is itself unstable in selected parameters** (ndim 7–9, k0 7–36
+across 3 seeds) while final MAE stays ~constant. Scalable behaves the same:
+noisy params, stable MAE overlapping exact's (and it hit the single best, 0.5246).
+So the end-to-end 7-vs-9 ndim difference (§5c) is **intrinsic search noise on a
+flat parameter–MAE landscape, NOT an approximation defect.** Scalable is
+equivalent to exact in the only stable quantity — final-map quality.
+Implications: (a) don't benchmark "selected ndim/params" as if stable for either
+kernel; benchmark final-map MAE/quality; (b) fix a `seed` (§ reproducibility) to
+pin the otherwise-noisy selection for repeatable benchmarks.
+
+## 5e. Reproducible search (done)
+
+`Euclidify(seed=)` seeds an L'Ecuyer-CMRG stream so LHS sampling, CV fold draws,
+random inits and the C++ kernel seeds are all deterministic; parallel workers get
+reproducible streams (`mclapply` inherits the kind; `parLapply` clusters call
+`clusterSetRNGStream` when L'Ecuyer is active). Caller RNG state/kind restored on
+exit. Verified: two full `Euclidify` runs at a fixed seed give bit-identical
+selected params and final MAE (fixed seed + fixed core count).
+
 ## 6. Risks & mitigations
 
 | Risk | Mitigation |

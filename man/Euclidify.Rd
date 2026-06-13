@@ -25,7 +25,8 @@ Euclidify(
   diagnostic_plot_types = "all",
   preserve_order = FALSE,
   search_method = "exact",
-  neg_samples = 5
+  neg_samples = 5,
+  seed = NULL
 )
 }
 \arguments{
@@ -98,6 +99,12 @@ embedding is always run with the exact kernel for fidelity. Default \code{"exact
 
 \item{neg_samples}{Integer. Negative samples per node for the scalable kernel during
 the search (ignored when \code{search_method = "exact"}). Default 5.}
+
+\item{seed}{Integer or NULL. If supplied, makes the whole parameter search and final
+embedding reproducible: an L'Ecuyer-CMRG stream is seeded so LHS sampling, CV
+fold draws, random initialisations and the C++ kernel seeds are all
+deterministic (for a fixed seed and fixed number of cores). The caller's RNG
+state and kind are restored on exit. Default NULL (nondeterministic).}
 }
 \value{
 A list containing:
