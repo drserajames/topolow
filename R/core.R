@@ -142,10 +142,11 @@ vectorized_process_distance_matrix <- function(distances_numeric, threshold_mask
 #' @param neg_samples Integer. Number of negative samples per node used to
 #'        approximate repulsion when `method = "scalable"`. Ignored for
 #'        `"exact"`. Default 10.
-#' @param seed Integer or NULL. Seed for the C++ optimizer's RNG (pair shuffle /
-#'        negative sampling), making a single embedding reproducible. If NULL
-#'        (default), a seed is drawn from R's RNG so an upstream `set.seed()`
-#'        propagates.
+#' @param seed Integer or NULL. If supplied, makes the embedding fully
+#'        reproducible by seeding both the random initialization and the C++
+#'        optimizer RNG (pair shuffle / negative sampling) from this single value;
+#'        the caller's RNG state is restored on exit. If NULL (default), the C++
+#'        seed is drawn from R's RNG so an upstream `set.seed()` still propagates.
 #'
 #' @return A `list` object of class `topolow`. This list contains the results of the
 #'   optimization and includes the following components:
@@ -211,6 +212,19 @@ euclidean_embedding <- function(dissimilarity_matrix,
                                 neg_samples = 10,
                                 seed = NULL) {
   method <- match.arg(method)
+
+  # Reproducibility: when a seed is supplied, make BOTH the random initialization
+  # (R RNG) and the C++ kernel deterministic from that single seed, so a direct
+  # euclidean_embedding(seed = X) call is fully repeatable. The caller's RNG state
+  # is restored on exit. (In the parameter search, folds call with seed = NULL and
+  # instead inherit the reproducible L'Ecuyer stream set up by Euclidify(seed=).)
+  if (!is.null(seed)) {
+    if (exists(".Random.seed", envir = globalenv(), inherits = FALSE)) {
+      .old_seed <- get(".Random.seed", envir = globalenv(), inherits = FALSE)
+      on.exit(assign(".Random.seed", .old_seed, envir = globalenv()), add = TRUE)
+    }
+    set.seed(as.integer(seed))
+  }
 
   # ===========================================================================
   # INPUT VALIDATION

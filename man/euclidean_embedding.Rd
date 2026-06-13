@@ -77,10 +77,11 @@ the cost of an approximate (stochastic) between-cluster repulsion.}
 approximate repulsion when \code{method = "scalable"}. Ignored for
 \code{"exact"}. Default 10.}
 
-\item{seed}{Integer or NULL. Seed for the C++ optimizer's RNG (pair shuffle /
-negative sampling), making a single embedding reproducible. If NULL
-(default), a seed is drawn from R's RNG so an upstream \code{set.seed()}
-propagates.}
+\item{seed}{Integer or NULL. If supplied, makes the embedding fully
+reproducible by seeding both the random initialization and the C++
+optimizer RNG (pair shuffle / negative sampling) from this single value;
+the caller's RNG state is restored on exit. If NULL (default), the C++
+seed is drawn from R's RNG so an upstream \code{set.seed()} still propagates.}
 }
 \value{
 A \code{list} object of class \code{topolow}. This list contains the results of the
