@@ -14,3 +14,4 @@
 ^inst/examples$
 ^doc$
 ^Meta$
+^SCALABLE_KERNEL_DESIGN\.md$

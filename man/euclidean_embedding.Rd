@@ -18,7 +18,10 @@ euclidean_embedding(
   output_dir,
   verbose = FALSE,
   convergence_check_freq = 3,
-  preserve_order = FALSE
+  preserve_order = FALSE,
+  method = c("exact", "scalable"),
+  neg_samples = 5,
+  seed = NULL
 )
 }
 \arguments{
@@ -63,6 +66,21 @@ reordered internally for optimized convergence (spectral pattern with largest
 values in corners). Set to TRUE when domain knowledge supports a specific order (e.g.,
 directional evolution) or when downstream analyses depend on specific
 point ordering matching the input matrix.}
+
+\item{method}{Character. Optimization backend: \code{"exact"} (default) runs the
+O(N^2) full-pairwise kernel; \code{"scalable"} runs the O(E + N*k) two-phase
+kernel (exact edges + node-centric negative sampling for repulsion),
+which is faster and uses far less memory on large, sparse matrices at
+the cost of an approximate (stochastic) between-cluster repulsion.}
+
+\item{neg_samples}{Integer. Number of negative samples per node used to
+approximate repulsion when \code{method = "scalable"}. Ignored for
+\code{"exact"}. Default 5.}
+
+\item{seed}{Integer or NULL. Seed for the C++ optimizer's RNG (pair shuffle /
+negative sampling), making a single embedding reproducible. If NULL
+(default), a seed is drawn from R's RNG so an upstream \code{set.seed()}
+propagates.}
 }
 \value{
 A \code{list} object of class \code{topolow}. This list contains the results of the

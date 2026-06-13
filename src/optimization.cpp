@@ -122,12 +122,13 @@ List optimize_layout_exact_cpp(
     double relative_epsilon,
     int convergence_window,
     int convergence_check_freq,
+    int seed,
     bool verbose
 ) {
-  
+
   const int n = initial_positions.nrow();
   const int dim = initial_positions.ncol();
-  
+
   if (n < 2) Rcpp::stop("Need at least 2 points for embedding");
   
   // Initialize position matrix
@@ -149,10 +150,15 @@ List optimize_layout_exact_cpp(
     }
   }
   
-  // RNG
-  std::random_device rd;
-  std::mt19937 rng(rd());
-  
+  // RNG (seedable for reproducibility; seed < 0 => nondeterministic)
+  std::mt19937 rng;
+  if (seed >= 0) {
+    rng.seed(static_cast<unsigned int>(seed));
+  } else {
+    std::random_device rd;
+    rng.seed(rd());
+  }
+
   // Dense matrix pointers for O(1) access
   // R matrices are column-major: element [i,j] is at index i + j*n
   const double* dist_ptr = dissimilarity_matrix.begin();
@@ -367,6 +373,317 @@ List optimize_layout_exact_cpp(
   
   if (!converged) {
     // Always restore best state, even if patience wasn't triggered
+    pos = best_pos;
+    k = best_k;
+    final_mae = best_mae;
+    final_iter = best_iter;
+  }
+  return List::create(
+    Named("positions") = pos,
+    Named("converged") = converged,
+    Named("iterations") = final_iter,
+    Named("final_mae") = final_mae,
+    Named("final_k") = k
+  );
+}
+
+
+// =============================================================================
+// 1. SCALABLE ALGORITHM (O(E + N*k) Two-Phase)
+// =============================================================================
+//
+// Decoupled two-phase scheme. Per iteration:
+//   Phase 1 (O(E)): iterate measured edges in shuffled order, applying the
+//     SAME spring / measured-repulsion logic as the exact kernel. Bit-for-bit
+//     identical to exact for measured pairs.
+//   Phase 2 (O(N*k)): for each node, approximate the (N-1-deg) unmeasured-pair
+//     repulsions with k negative samples, scaled so the EXPECTED per-iteration
+//     repulsion matches the exact all-pairs sum: scale_i = (N-1-deg_i)/k_eff.
+//
+// Takes only the edge list (no dense N x N matrices), so memory is O(E+N*dim).
+// Reuses compute_error_vectorized (edge-only) for convergence.
+
+struct EdgeRec {
+  int i;
+  int j;
+  double dist;
+  int thresh;
+};
+
+// [[Rcpp::export]]
+List optimize_layout_scalable_cpp(
+    NumericMatrix initial_positions,
+    const IntegerVector& degrees,
+    const IntegerVector& edge_i,
+    const IntegerVector& edge_j,
+    const NumericVector& edge_dist,
+    const IntegerVector& edge_thresh,
+    int n_iter,
+    double k0,
+    double cooling_rate,
+    double c_repulsion,
+    double relative_epsilon,
+    int convergence_window,
+    int convergence_check_freq,
+    int neg_samples,
+    bool skip_edge_collisions,
+    int seed,
+    bool verbose
+) {
+
+  const int n = initial_positions.nrow();
+  const int dim = initial_positions.ncol();
+
+  if (n < 2) Rcpp::stop("Need at least 2 points for embedding");
+  if (neg_samples < 1) Rcpp::stop("neg_samples must be >= 1");
+
+  arma::mat pos(initial_positions.begin(), n, dim, true);
+
+  // Degree + 1 normalization (same as exact)
+  std::vector<double> deg_plus_one(n);
+  for (int i = 0; i < n; ++i) {
+    deg_plus_one[i] = static_cast<double>(degrees[i]) + 1.0;
+  }
+
+  // Build edge records for Phase 1 shuffling
+  const int n_edges = edge_i.size();
+  std::vector<EdgeRec> edges;
+  edges.reserve(n_edges);
+  for (int e = 0; e < n_edges; ++e) {
+    edges.push_back({edge_i[e], edge_j[e], edge_dist[e], edge_thresh[e]});
+  }
+
+  // Optional edge set for collision skipping in Phase 2 (canonical key)
+  std::unordered_set<long long> edge_set;
+  if (skip_edge_collisions) {
+    edge_set.reserve(static_cast<size_t>(n_edges) * 2);
+    for (int e = 0; e < n_edges; ++e) {
+      int a = edge_i[e], b = edge_j[e];
+      int lo = a < b ? a : b, hi = a < b ? b : a;
+      edge_set.insert(static_cast<long long>(lo) * n + hi);
+    }
+  }
+
+  // RNG (seedable for reproducibility; seed < 0 => nondeterministic)
+  std::mt19937 rng;
+  if (seed >= 0) {
+    rng.seed(static_cast<unsigned int>(seed));
+  } else {
+    std::random_device rd;
+    rng.seed(rd());
+  }
+  std::uniform_int_distribution<int> node_dist(0, n - 1);
+
+  // Node order for Phase 2 (shuffled each iteration)
+  std::vector<int> node_order(n);
+  std::iota(node_order.begin(), node_order.end(), 0);
+
+  // Armadillo vectors for MAE calculation (edge-only)
+  arma::uvec edge_i_vec = arma::conv_to<arma::uvec>::from(as<std::vector<int>>(edge_i));
+  arma::uvec edge_j_vec = arma::conv_to<arma::uvec>::from(as<std::vector<int>>(edge_j));
+  arma::vec target_vec = arma::conv_to<arma::vec>::from(as<std::vector<double>>(edge_dist));
+  arma::ivec thresh_vec = arma::conv_to<arma::ivec>::from(as<std::vector<int>>(edge_thresh));
+
+  // State variables (mirror exact kernel)
+  double k = k0;
+  double best_mae = std::numeric_limits<double>::max();
+  arma::mat best_pos = pos;
+  double best_k = k0;
+  int best_iter = 0;
+  int worsening_count = 0;
+  const int worsening_patience = convergence_window;
+  int converge_count = 0;
+  bool converged = false;
+  int final_iter = n_iter;
+  double final_mae = 0.0;
+
+  if (convergence_check_freq < 1) convergence_check_freq = 10;
+
+  if (verbose) {
+    Rcpp::Rcout << "=== Scalable Algorithm (O(E + N*k) Two-Phase) ===" << "\n";
+    Rcpp::Rcout << "Points: " << n << ", Edges: " << n_edges
+                << ", neg_samples: " << neg_samples << "\n";
+    Rcpp::Rcout << "Parameters: k0=" << k0 << ", cooling=" << cooling_rate
+                << ", c_rep=" << c_repulsion << "\n";
+  }
+
+  // =========================================================================
+  // MAIN LOOP
+  // =========================================================================
+  for (int iter = 0; iter < n_iter; ++iter) {
+
+    // ---------------------------------------------------------------------
+    // PHASE 1: Measured edges (exact spring / measured-repulsion)
+    // ---------------------------------------------------------------------
+    std::shuffle(edges.begin(), edges.end(), rng);
+
+    for (const auto& e : edges) {
+      const int i = e.i;
+      const int j = e.j;
+      double* pos_i = pos.colptr(0) + i;
+      double* pos_j = pos.colptr(0) + j;
+
+      double dist_sq = 0.0;
+      for (int d = 0; d < dim; ++d) {
+        double diff = pos_j[d * n] - pos_i[d * n];
+        dist_sq += diff * diff;
+      }
+      const double dist = std::sqrt(dist_sq);
+      const double dist_stable = dist + 0.01;
+
+      const double target_dist = e.dist;
+      const int thresh_type = e.thresh;
+      const double deg_i = deg_plus_one[i];
+      const double deg_j = deg_plus_one[j];
+
+      bool apply_spring;
+      if (thresh_type == 0) {
+        apply_spring = true;
+      } else if (thresh_type == 1) {
+        apply_spring = (dist < target_dist);
+      } else {
+        apply_spring = (dist > target_dist);
+      }
+
+      if (apply_spring) {
+        const double factor = 2.0 * k * (target_dist - dist) / dist_stable;
+        const double norm_i = 4.0 * deg_i + k;
+        const double norm_j = 4.0 * deg_j + k;
+        for (int d = 0; d < dim; ++d) {
+          double delta_d = pos_j[d * n] - pos_i[d * n];
+          double force_d = delta_d * factor;
+          pos_i[d * n] -= force_d / norm_i;
+          pos_j[d * n] += force_d / norm_j;
+        }
+      } else {
+        const double force_mag = c_repulsion / (2.0 * dist_stable * dist_stable * dist_stable);
+        for (int d = 0; d < dim; ++d) {
+          double delta_d = pos_j[d * n] - pos_i[d * n];
+          double force_d = delta_d * force_mag;
+          pos_i[d * n] -= force_d / deg_i;
+          pos_j[d * n] += force_d / deg_j;
+        }
+      }
+    } // End Phase 1
+
+    // ---------------------------------------------------------------------
+    // PHASE 2: Unmeasured-pair repulsion via node-centric negative sampling
+    // ---------------------------------------------------------------------
+    std::shuffle(node_order.begin(), node_order.end(), rng);
+
+    for (int idx = 0; idx < n; ++idx) {
+      const int i = node_order[idx];
+      const int n_nonedge = (n - 1) - degrees[i];
+      if (n_nonedge <= 0) continue;  // fully connected node: no repulsion partners
+
+      const int k_eff = neg_samples < n_nonedge ? neg_samples : n_nonedge;
+      const double scale_i = static_cast<double>(n_nonedge) / k_eff;
+      const double deg_i = deg_plus_one[i];
+      double* pos_i = pos.colptr(0) + i;
+
+      int accepted = 0;
+      int attempts = 0;
+      const int max_attempts = 100 * k_eff + 50;
+      while (accepted < k_eff && attempts < max_attempts) {
+        ++attempts;
+        const int j = node_dist(rng);
+        if (j == i) continue;
+        if (skip_edge_collisions) {
+          int lo = i < j ? i : j, hi = i < j ? j : i;
+          if (edge_set.count(static_cast<long long>(lo) * n + hi)) continue;
+        }
+        ++accepted;
+
+        double* pos_j = pos.colptr(0) + j;
+        double dist_sq = 0.0;
+        for (int d = 0; d < dim; ++d) {
+          double diff = pos_j[d * n] - pos_i[d * n];
+          dist_sq += diff * diff;
+        }
+        const double dist_stable = std::sqrt(dist_sq) + 0.01;
+        const double force_mag = scale_i * c_repulsion /
+                                 (2.0 * dist_stable * dist_stable * dist_stable);
+        // One-sided update of i only (j gets its turn in its own round)
+        for (int d = 0; d < dim; ++d) {
+          double delta_d = pos_j[d * n] - pos_i[d * n];
+          pos_i[d * n] -= (delta_d * force_mag) / deg_i;
+        }
+      }
+    } // End Phase 2
+
+    // ---------------------------------------------------------------------
+    // COOLING (only spring constant k decays; c_repulsion constant)
+    // ---------------------------------------------------------------------
+    k *= (1.0 - cooling_rate);
+
+    // ---------------------------------------------------------------------
+    // CONVERGENCE CHECK (identical policy to exact kernel)
+    // ---------------------------------------------------------------------
+    if ((iter + 1) % convergence_check_freq == 0 || iter == n_iter - 1) {
+      auto error_result = compute_error_vectorized(pos, edge_i_vec, edge_j_vec, target_vec, thresh_vec);
+      double current_error = (error_result.second > 0) ? error_result.first / error_result.second : 0.0;
+
+      if (verbose && ((iter + 1) % 10 == 0 || iter == n_iter - 1)) {
+        Rcpp::Rcout << "Iter " << (iter + 1) << "/" << n_iter
+                    << ", MAE=" << current_error << ", k=" << k << "\n";
+      }
+
+      const double improvement_threshold = best_mae * (1.0 - relative_epsilon);
+      const double worsening_threshold  = best_mae * (1.0 + relative_epsilon);
+
+      if (current_error < improvement_threshold) {
+        best_mae = current_error;
+        best_pos = pos;
+        best_k = k;
+        best_iter = iter + 1;
+        worsening_count = 0;
+        converge_count = 0;
+      } else if (current_error <= worsening_threshold) {
+        if (current_error < best_mae) {
+          best_mae = current_error;
+          best_pos = pos;
+          best_k = k;
+          best_iter = iter + 1;
+        }
+        worsening_count = 0;
+        converge_count++;
+        if (converge_count >= convergence_window) {
+          final_mae = best_mae;
+          final_iter = best_iter;
+          pos = best_pos;
+          k = best_k;
+          converged = true;
+          if (verbose)
+            Rcpp::Rcout << "Converged (plateau) at iter "
+                        << best_iter << ", MAE=" << best_mae << "\n";
+          break;
+        }
+      } else {
+        converge_count = 0;
+        worsening_count++;
+        if (worsening_count >= worsening_patience) {
+          final_mae = best_mae;
+          final_iter = best_iter;
+          pos = best_pos;
+          k = best_k;
+          converged = true;
+          if (verbose)
+            Rcpp::Rcout << "Converged (MAE worsening, best restored) at iter "
+                        << best_iter << ", MAE=" << best_mae << "\n";
+          break;
+        }
+      }
+    }
+
+    if ((iter + 1) % 10 == 0 && !pos.is_finite()) {
+      Rcpp::stop("Numerical instability at iteration %d. Reduce k0 or c_repulsion.", iter + 1);
+    }
+
+    if ((iter + 1) % 50 == 0) Rcpp::checkUserInterrupt();
+
+  } // End iteration loop
+
+  if (!converged) {
     pos = best_pos;
     k = best_k;
     final_mae = best_mae;

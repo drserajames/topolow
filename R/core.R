@@ -134,6 +134,18 @@ vectorized_process_distance_matrix <- function(distances_numeric, threshold_mask
 #'        values in corners). Set to TRUE when domain knowledge supports a specific order (e.g., 
 #'        directional evolution) or when downstream analyses depend on specific
 #'        point ordering matching the input matrix.
+#' @param method Character. Optimization backend: `"exact"` (default) runs the
+#'        O(N^2) full-pairwise kernel; `"scalable"` runs the O(E + N*k) two-phase
+#'        kernel (exact edges + node-centric negative sampling for repulsion),
+#'        which is faster and uses far less memory on large, sparse matrices at
+#'        the cost of an approximate (stochastic) between-cluster repulsion.
+#' @param neg_samples Integer. Number of negative samples per node used to
+#'        approximate repulsion when `method = "scalable"`. Ignored for
+#'        `"exact"`. Default 5.
+#' @param seed Integer or NULL. Seed for the C++ optimizer's RNG (pair shuffle /
+#'        negative sampling), making a single embedding reproducible. If NULL
+#'        (default), a seed is drawn from R's RNG so an upstream `set.seed()`
+#'        propagates.
 #'
 #' @return A `list` object of class `topolow`. This list contains the results of the
 #'   optimization and includes the following components:
@@ -194,7 +206,11 @@ euclidean_embedding <- function(dissimilarity_matrix,
                                 output_dir,
                                 verbose = FALSE,
                                 convergence_check_freq = 3,
-                                preserve_order = FALSE) {
+                                preserve_order = FALSE,
+                                method = c("exact", "scalable"),
+                                neg_samples = 5,
+                                seed = NULL) {
+  method <- match.arg(method)
 
   # ===========================================================================
   # INPUT VALIDATION
@@ -422,40 +438,73 @@ euclidean_embedding <- function(dissimilarity_matrix,
   if (verbose) cat("Starting C++ optimization...\n")
 
   start_time <- Sys.time()
-  
-  # Prepare dense dissimilarity matrix for C++
-  # - Inf for unmeasured pairs (already set)
-  # - Symmetric (fill lower triangle from upper)
-  distances_dense <- distances_numeric
-  distances_dense[lower.tri(distances_dense)] <- t(distances_numeric)[lower.tri(distances_numeric)]
-  
-  # Prepare dense threshold matrix
-  # - 0 for unmeasured pairs (no threshold applies)
-  # - Symmetric
-  threshold_dense <- threshold_mask
-  threshold_dense[lower.tri(threshold_dense)] <- t(threshold_mask)[lower.tri(threshold_mask)]
-  
-  # Call exact C++ function
-  cpp_result <- optimize_layout_exact_cpp(
-    initial_positions = initial_positions,
-    dissimilarity_matrix = distances_dense,
-    threshold_matrix = threshold_dense,
-    degrees = as.integer(node_degrees),
-    edge_i = edge_i,
-    edge_j = edge_j,
-    edge_dist = edge_dist,
-    edge_thresh = edge_thresh,
-    n_iter = as.integer(mapping_max_iter),
-    k0 = k0,
-    cooling_rate = cooling_rate,
-    c_repulsion = c_repulsion,
-    relative_epsilon = relative_epsilon,
-    convergence_window = as.integer(convergence_counter),
-    convergence_check_freq = as.integer(convergence_check_freq),
-    verbose = verbose
-  )
-  
-  method_name <- "cpp_exact_full_pairwise"
+
+  # Resolve seed for the C++ RNG. A negative value => nondeterministic.
+  # When NULL, draw one integer from R's RNG so set.seed() upstream propagates.
+  seed_cpp <- if (is.null(seed)) {
+    as.integer(sample.int(.Machine$integer.max, 1L) - 1L)
+  } else {
+    as.integer(seed)
+  }
+
+  if (method == "scalable") {
+    # Edge-list-only path: no dense N x N matrices are constructed.
+    cpp_result <- optimize_layout_scalable_cpp(
+      initial_positions = initial_positions,
+      degrees = as.integer(node_degrees),
+      edge_i = edge_i,
+      edge_j = edge_j,
+      edge_dist = edge_dist,
+      edge_thresh = edge_thresh,
+      n_iter = as.integer(mapping_max_iter),
+      k0 = k0,
+      cooling_rate = cooling_rate,
+      c_repulsion = c_repulsion,
+      relative_epsilon = relative_epsilon,
+      convergence_window = as.integer(convergence_counter),
+      convergence_check_freq = as.integer(convergence_check_freq),
+      neg_samples = as.integer(neg_samples),
+      skip_edge_collisions = TRUE,
+      seed = seed_cpp,
+      verbose = verbose
+    )
+    method_name <- "cpp_scalable_two_phase"
+  } else {
+    # Prepare dense dissimilarity matrix for C++
+    # - Inf for unmeasured pairs (already set)
+    # - Symmetric (fill lower triangle from upper)
+    distances_dense <- distances_numeric
+    distances_dense[lower.tri(distances_dense)] <- t(distances_numeric)[lower.tri(distances_numeric)]
+
+    # Prepare dense threshold matrix
+    # - 0 for unmeasured pairs (no threshold applies)
+    # - Symmetric
+    threshold_dense <- threshold_mask
+    threshold_dense[lower.tri(threshold_dense)] <- t(threshold_mask)[lower.tri(threshold_mask)]
+
+    # Call exact C++ function
+    cpp_result <- optimize_layout_exact_cpp(
+      initial_positions = initial_positions,
+      dissimilarity_matrix = distances_dense,
+      threshold_matrix = threshold_dense,
+      degrees = as.integer(node_degrees),
+      edge_i = edge_i,
+      edge_j = edge_j,
+      edge_dist = edge_dist,
+      edge_thresh = edge_thresh,
+      n_iter = as.integer(mapping_max_iter),
+      k0 = k0,
+      cooling_rate = cooling_rate,
+      c_repulsion = c_repulsion,
+      relative_epsilon = relative_epsilon,
+      convergence_window = as.integer(convergence_counter),
+      convergence_check_freq = as.integer(convergence_check_freq),
+      seed = seed_cpp,
+      verbose = verbose
+    )
+
+    method_name <- "cpp_exact_full_pairwise"
+  }
   
   end_time <- Sys.time()
   
