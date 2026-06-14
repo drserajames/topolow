@@ -12,3 +12,5 @@ cran-comments.md
 CRAN-SUBMISSION
 /doc/
 /Meta/
+topolow_*.tar.gz
+topolow.Rcheck/

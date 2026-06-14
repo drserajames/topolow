@@ -15,7 +15,9 @@ adaptive_MC_sampling(
   scenario_name,
   opt_subsample = NULL,
   verbose = FALSE,
-  preserve_order = FALSE
+  preserve_order = FALSE,
+  method = "exact",
+  neg_samples = 10
 )
 }
 \arguments{
@@ -42,6 +44,12 @@ reused for all iterations within this job for consistency. Default: NULL.}
 \item{verbose}{Logical. If TRUE, prints progress messages. Default: FALSE.}
 
 \item{preserve_order}{Logical. If TRUE, preserves the order of samples in the output. Default: FALSE.}
+
+\item{method}{Character. Optimization backend for the CV embeddings: "exact" (default) or "scalable"; see \code{\link{euclidean_embedding}}.}
+
+\item{neg_samples}{Integer. Negative samples per node for the scalable kernel (ignored when method = "exact"). Default 10.
+method Character. Optimization backend for the CV embeddings: "exact" (default) or "scalable"; see \code{\link{euclidean_embedding}}.
+neg_samples Integer. Negative samples per node for the scalable kernel (ignored when method = "exact"). Default 10.}
 }
 \value{
 A \code{data.frame} containing all samples (initial and newly generated)

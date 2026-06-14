@@ -79,6 +79,8 @@
 #'        when domain knowledge supports a specific order (e.g., directional evolution) or
 #'        when downstream analyses depend on specific point ordering matching the input matrix.
 #'        Default: FALSE
+#' @param method Character. Optimization backend for the CV embeddings: "exact" (default) or "scalable"; see \code{\link{euclidean_embedding}}.
+#' @param neg_samples Integer. Negative samples per node for the scalable kernel (ignored when method = "exact"). Default 10.
 #'
 #' @return A `data.frame` containing the log-transformed parameter sets and their performance metrics
 #'   from the **final epoch**. Columns include: `log_N`, `log_k0`, `log_cooling_rate`, `log_c_repulsion`,
@@ -995,6 +997,10 @@ initial_parameter_optimization <- function(dissimilarity_matrix,
 #' @param output_dir Character. Required directory for output files.
 #' @param verbose Logical. Whether to print progress messages. Default: FALSE.
 #' @param preserve_order Logical. Whether to preserve the order of points in the output. Default: FALSE.
+#' @param method Character. Optimization backend for the CV embeddings: "exact" (default) or "scalable"; see \code{\link{euclidean_embedding}}.
+#' @param neg_samples Integer. Negative samples per node for the scalable kernel (ignored when method = "exact"). Default 10.
+#'  method Character. Optimization backend for the CV embeddings: "exact" (default) or "scalable"; see \code{\link{euclidean_embedding}}.
+#'  neg_samples Integer. Negative samples per node for the scalable kernel (ignored when method = "exact"). Default 10.
 #'
 #' @return No return value. Called for its side effect of writing results to a CSV file
 #'   in \code{output_dir}.
@@ -1473,6 +1479,10 @@ run_adaptive_sampling <- function(initial_samples_file,
 #'   reused for all iterations within this job for consistency. Default: NULL.
 #' @param verbose Logical. If TRUE, prints progress messages. Default: FALSE.
 #' @param preserve_order Logical. If TRUE, preserves the order of samples in the output. Default: FALSE.
+#' @param method Character. Optimization backend for the CV embeddings: "exact" (default) or "scalable"; see \code{\link{euclidean_embedding}}.
+#' @param neg_samples Integer. Negative samples per node for the scalable kernel (ignored when method = "exact"). Default 10.
+#'  method Character. Optimization backend for the CV embeddings: "exact" (default) or "scalable"; see \code{\link{euclidean_embedding}}.
+#'  neg_samples Integer. Negative samples per node for the scalable kernel (ignored when method = "exact"). Default 10.
 #'
 #' @return A \code{data.frame} containing all samples (initial and newly generated)
 #' with their parameters and evaluated performance metrics. The data frame includes
@@ -2563,6 +2573,10 @@ calculate_weighted_marginals <- function(samples) {
 #' @param folds The number of cross-validation folds.
 #' @param num_cores The number of cores for parallel processing.
 #' @param preserve_order Logical indicating whether to preserve the order of folds.
+#' @param method Character. Optimization backend for the CV embeddings: "exact" (default) or "scalable"; see \code{\link{euclidean_embedding}}.
+#' @param neg_samples Integer. Negative samples per node for the scalable kernel (ignored when method = "exact"). Default 10.
+#'  method Character. Optimization backend for the CV embeddings: "exact" (default) or "scalable"; see \code{\link{euclidean_embedding}}.
+#'  neg_samples Integer. Negative samples per node for the scalable kernel (ignored when method = "exact"). Default 10.
 #'
 #' @return A list containing the pooled `Holdout_MAE` and the `NLL`.
 #'

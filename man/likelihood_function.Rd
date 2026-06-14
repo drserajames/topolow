@@ -14,7 +14,9 @@ likelihood_function(
   c_repulsion,
   folds = 20,
   num_cores = 1,
-  preserve_order = FALSE
+  preserve_order = FALSE,
+  method = "exact",
+  neg_samples = 10
 )
 }
 \arguments{
@@ -37,6 +39,12 @@ likelihood_function(
 \item{num_cores}{The number of cores for parallel processing.}
 
 \item{preserve_order}{Logical indicating whether to preserve the order of folds.}
+
+\item{method}{Character. Optimization backend for the CV embeddings: "exact" (default) or "scalable"; see \code{\link{euclidean_embedding}}.}
+
+\item{neg_samples}{Integer. Negative samples per node for the scalable kernel (ignored when method = "exact"). Default 10.
+method Character. Optimization backend for the CV embeddings: "exact" (default) or "scalable"; see \code{\link{euclidean_embedding}}.
+neg_samples Integer. Negative samples per node for the scalable kernel (ignored when method = "exact"). Default 10.}
 }
 \value{
 A list containing the pooled \code{Holdout_MAE} and the \code{NLL}.

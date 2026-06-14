@@ -26,7 +26,9 @@ initial_parameter_optimization(
   verbose = FALSE,
   write_files = FALSE,
   output_dir,
-  preserve_order = FALSE
+  preserve_order = FALSE,
+  method = "exact",
+  neg_samples = 10
 )
 }
 \arguments{
@@ -85,6 +87,10 @@ reordered based on their available distances for a faster convergence. Set to TR
 when domain knowledge supports a specific order (e.g., directional evolution) or
 when downstream analyses depend on specific point ordering matching the input matrix.
 Default: FALSE}
+
+\item{method}{Character. Optimization backend for the CV embeddings: "exact" (default) or "scalable"; see \code{\link{euclidean_embedding}}.}
+
+\item{neg_samples}{Integer. Negative samples per node for the scalable kernel (ignored when method = "exact"). Default 10.}
 }
 \value{
 A \code{data.frame} containing the log-transformed parameter sets and their performance metrics

@@ -16,7 +16,9 @@ run_adaptive_sampling(
   opt_subsample = NULL,
   output_dir,
   verbose = FALSE,
-  preserve_order = FALSE
+  preserve_order = FALSE,
+  method = "exact",
+  neg_samples = 10
 )
 }
 \arguments{
@@ -58,6 +60,12 @@ data forms a connected graph. Default: NULL (use full data).
 \item{verbose}{Logical. Whether to print progress messages. Default: FALSE.}
 
 \item{preserve_order}{Logical. Whether to preserve the order of points in the output. Default: FALSE.}
+
+\item{method}{Character. Optimization backend for the CV embeddings: "exact" (default) or "scalable"; see \code{\link{euclidean_embedding}}.}
+
+\item{neg_samples}{Integer. Negative samples per node for the scalable kernel (ignored when method = "exact"). Default 10.
+method Character. Optimization backend for the CV embeddings: "exact" (default) or "scalable"; see \code{\link{euclidean_embedding}}.
+neg_samples Integer. Negative samples per node for the scalable kernel (ignored when method = "exact"). Default 10.}
 }
 \value{
 No return value. Called for its side effect of writing results to a CSV file
