@@ -327,6 +327,34 @@ throwaway CV-fold fits during search; the **final map is always exact** and the
 end-to-end test (§5c) confirmed final MAE within +0.4% — so the deliverable is
 unaffected. Documented as a known limitation.
 
+## 5g. Cross-dataset summary + merge-readiness
+
+Equivalence at the real tuned operating point, across three bundled datasets
+(paired, matched init; HIV from §5b):
+
+| dataset | n | sparsity | scalable vs exact | speedup |
+|---|---|---|---|---|
+| DENV | 83 | 78% | +0.21% | 1.1× |
+| H3N2 | 285 | 92% | −0.4% | 2.8–3.7× |
+| HIV | 3437 | 98% | +3.5% | 51× |
+
+Equivalence <0.5% except at extreme sparsity (HIV); per-embedding speedup grows
+with n. End-to-end DENV: exact-search 21s vs scalable 19s (n too small to gain).
+
+**Merge-readiness status (branch `topolow-speed`):**
+- [x] Scalable kernel, opt-in (`method=`), final embedding always exact
+- [x] Search-path wiring (`Euclidify(search_method=, neg_samples=)`)
+- [x] Seed support on both kernels; reproducible single embedding and full search
+      (`Euclidify(seed=)`, L'Ecuyer streams)
+- [x] `neg_samples` default 10 from sweep; extreme-sparsity bias characterized
+- [x] Tests (`tests/testthat/test-scalable-kernel.R`); existing suite green
+- [x] `R CMD check`: 0 WARNINGs, 3 pre-existing NOTEs (unrelated)
+- [x] Validated on 3 real datasets at tuned operating point
+- [ ] Pre-existing cleanup (out of scope): unused Imports `Matrix`/`methods`,
+      `velocity_magnitude` global binding, `.Rapp.history` hidden file
+- [ ] Optional future: `auto` method selection; tune `neg_samples` for the
+      extreme-sparsity regime; L'Ecuyer note for cross-platform parLapply
+
 ## 6. Risks & mitigations
 
 | Risk | Mitigation |
